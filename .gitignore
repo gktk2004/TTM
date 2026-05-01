@@ -1,0 +1,28 @@
+# Environments
+venv/
+.venv/
+env/
+venv_ttm/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+media/
+staticfiles/
+.env
+
+# Firebase (if any keys remain)
+firebase-key.json
+
+# Editors
+.vscode/
+.idea/
+*.swp
+*.swo

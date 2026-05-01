@@ -1,0 +1,209 @@
+{% extends "core/base.html" %}
+
+{% block content %}
+<style>
+.task-sidebar {
+    position: fixed;
+    top: 0;
+    right: -450px;
+    width: 400px;
+    max-width: 90vw;
+    height: 100vh;
+    background: #fff;
+    box-shadow: -4px 0 15px rgba(0,0,0,0.1);
+    transition: right 0.3s ease;
+    z-index: 1000;
+    padding: 30px;
+    overflow-y: auto;
+}
+.task-sidebar.open {
+    right: 0;
+}
+.sidebar-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0,0,0,0.5);
+    z-index: 999;
+    display: none;
+    transition: opacity 0.3s ease;
+    opacity: 0;
+}
+.sidebar-overlay.open {
+    display: block;
+    opacity: 1;
+}
+</style>
+<div class="card-header" style="margin-bottom: 30px;">
+    <div>
+        <h2 style="font-size: 1.5rem; color: var(--text-main);">Dashboard</h2>
+        <p style="color: var(--text-muted); font-size: 0.875rem;">Overview of your team's work</p>
+    </div>
+    {% if user.role == 'ADMIN' %}
+    <div style="display: flex; gap: 10px;">
+        <a href="{% url 'create_task' %}" class="btn btn-primary" style="display: flex; align-items: center; gap: 6px;">
+            <i data-lucide="plus-square" style="width: 16px; height: 16px;"></i> Add Task
+        </a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-info">
+            <div class="stat-label">Total Tasks</div>
+            <div class="stat-value">{{ total_tasks }}</div>
+        </div>
+        <div class="stat-icon total">
+            <i data-lucide="list-todo"></i>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-info">
+            <div class="stat-label">Completed</div>
+            <div class="stat-value">{{ completed_tasks }}</div>
+        </div>
+        <div class="stat-icon completed">
+            <i data-lucide="check-circle"></i>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-info">
+            <div class="stat-label">Pending</div>
+            <div class="stat-value">{{ pending_tasks }}</div>
+        </div>
+        <div class="stat-icon pending">
+            <i data-lucide="clock"></i>
+        </div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-info">
+            <div class="stat-label">Overdue</div>
+            <div class="stat-value">{{ overdue_tasks }}</div>
+        </div>
+        <div class="stat-icon overdue">
+            <i data-lucide="alert-triangle"></i>
+        </div>
+    </div>
+</div>
+
+<div class="table-container">
+    <div class="table-header-row">
+        <div class="table-title">Tasks overview</div>
+        <form method="get" class="filters" style="margin: 0;">
+            <select name="status" class="form-control" style="width: 150px; padding: 6px 10px;" onchange="this.form.submit()">
+                <option value="">All statuses</option>
+                <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pending</option>
+                <option value="IN_PROGRESS" {% if status_filter == 'IN_PROGRESS' %}selected{% endif %}>In Progress</option>
+                <option value="COMPLETED" {% if status_filter == 'COMPLETED' %}selected{% endif %}>Completed</option>
+            </select>
+            {% if user.role == 'ADMIN' %}
+            <select name="user" class="form-control" style="width: 150px; padding: 6px 10px;" onchange="this.form.submit()">
+                <option value="">All users</option>
+                {% for u in users %}
+                    <option value="{{ u.id }}" {% if user_filter == u.id %}selected{% endif %}>{{ u.username }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+        </form>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th>Title</th>
+                <th>Deadline</th>
+                <th>Assigned To</th>
+                <th>Status</th>
+                <th style="text-align: right;">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for task in tasks %}
+            <tr>
+                <td>
+                    <div style="font-weight: 500; color: var(--text-main);">{{ task.title }}</div>
+                </td>
+                <td>
+                    <span {% if task.deadline < today and task.status != 'COMPLETED' %}style="color: var(--danger); font-size: 0.75rem; font-weight: 500;"{% endif %}>
+                        {{ task.deadline|date:"M d, Y" }} {% if task.deadline < today and task.status != 'COMPLETED' %}<span style="color: var(--danger);">(overdue)</span>{% endif %}
+                    </span>
+                </td>
+                <td>
+                    {% for user in task.assigned_to.all %}
+                        {{ user.username }}{% if not forloop.last %}, {% endif %}
+                    {% empty %}
+                        <span style="color: var(--text-muted);">Unassigned</span>
+                    {% endfor %}
+                </td>
+                <td>
+                    <span class="badge badge-{{ task.status|lower }}">{{ task.get_status_display }}</span>
+                </td>
+                <td style="text-align: right; white-space: nowrap;">
+                    <a href="#" onclick="openSidebar('{{ task.title|escapejs }}', '{{ task.description|escapejs }}', '{{ task.deadline|date:'M d, Y' }}', '{% for user in task.assigned_to.all %}{{ user.username }}{% if not forloop.last %}, {% endif %}{% endfor %}', '{{ task.get_status_display }}', '{{ task.status|lower }}'); return false;" class="btn btn-outline" style="padding: 4px 10px; font-size: 0.8rem; margin-right: 5px;">
+                        View
+                    </a>
+                    <a href="{% url 'update_task' task.id %}" class="btn btn-primary" style="padding: 4px 10px; font-size: 0.8rem;">
+                        Update
+                    </a>
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 30px;">No tasks found.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Sidebar HTML -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+<div class="task-sidebar" id="taskSidebar">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px;">
+        <h2 id="sidebarTitle" style="margin: 0; color: var(--text-main); font-size: 1.5rem; line-height: 1.2;">Task Details</h2>
+        <button onclick="closeSidebar()" class="btn btn-outline" style="border: none; padding: 5px; margin-left: 15px; flex-shrink: 0;"><i data-lucide="x"></i></button>
+    </div>
+    <div style="margin-bottom: 20px;">
+        <span id="sidebarStatus" class="badge"></span>
+    </div>
+    <div style="margin-bottom: 20px; background: var(--bg-color); padding: 15px; border-radius: var(--radius);">
+        <h4 style="color: var(--text-muted); margin-bottom: 5px; font-size: 0.875rem;">Description</h4>
+        <p id="sidebarDescription" style="line-height: 1.5; color: var(--text-main); white-space: pre-wrap; margin: 0;"></p>
+    </div>
+    <div style="margin-bottom: 20px;">
+        <h4 style="color: var(--text-muted); margin-bottom: 5px; font-size: 0.875rem;">Deadline</h4>
+        <p id="sidebarDeadline" style="color: var(--text-main); margin: 0;"></p>
+    </div>
+    <div style="margin-bottom: 20px;">
+        <h4 style="color: var(--text-muted); margin-bottom: 5px; font-size: 0.875rem;">Assigned Members</h4>
+        <p id="sidebarMembers" style="color: var(--text-main); margin: 0;"></p>
+    </div>
+</div>
+
+<script>
+function openSidebar(title, desc, deadline, members, status_display, status_val) {
+    document.getElementById('sidebarTitle').innerText = title;
+    document.getElementById('sidebarDescription').innerText = desc || 'No description provided.';
+    document.getElementById('sidebarDeadline').innerText = deadline;
+    document.getElementById('sidebarMembers').innerText = members || 'Unassigned';
+    
+    const statusEl = document.getElementById('sidebarStatus');
+    statusEl.innerText = status_display;
+    statusEl.className = 'badge badge-' + status_val;
+
+    document.getElementById('taskSidebar').classList.add('open');
+    document.getElementById('sidebarOverlay').classList.add('open');
+    // Initialize icons if needed
+    if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+    }
+}
+
+function closeSidebar() {
+    document.getElementById('taskSidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+}
+</script>
+{% endblock %}

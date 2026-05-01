@@ -1,0 +1,63 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Task Manager</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'core/style.css' %}">
+</head>
+
+<body>
+    <div class="{% if user.is_authenticated %}app-layout{% else %}auth-layout{% endif %}">
+        {% if user.is_authenticated %}
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon">T</div>
+                <div>
+                    <div class="brand">Team Tasks</div>
+                    <div class="brand-sub">Manage work together</div>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <a href="{% url 'dashboard' %}" class="nav-item {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">
+                    <i data-lucide="layout-dashboard"></i> Dashboard
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="user-avatar">{{ user.username|make_list|first|upper }}</div>
+                    <div class="user-info">
+                        <div class="user-name">{{ user.username }}</div>
+                        <div class="user-role">{{ user.get_role_display }}</div>
+                    </div>
+                </div>
+                <form method="post" action="{% url 'logout' %}" style="width: 100%;">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline w-100" style="display: flex; justify-content: center; align-items: center; gap: 8px;">
+                        <i data-lucide="log-out" style="width: 16px; height: 16px;"></i> Logout
+                    </button>
+                </form>
+            </div>
+        </aside>
+        {% endif %}
+        
+        <main class="{% if user.is_authenticated %}main-content{% else %}auth-main-wrapper{% endif %}" {% if not user.is_authenticated %}style="width: 100%; display: flex; justify-content: center;"{% endif %}>
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    
+    <script>
+      if (typeof lucide !== 'undefined') {
+          lucide.createIcons();
+      }
+    </script>
+    <script src="{% static 'core/ui.js' %}"></script>
+</body>
+
+</html>
